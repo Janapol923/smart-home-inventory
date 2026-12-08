@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Smart Home Inventory</title>
+<meta name="description" content="A shared home inventory where every item burns down in real time, with run-out warnings, receipt scanning and a shopping list.">
+<meta name="theme-color" content="#1e5b43">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Inventory">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="offline" id="offline">You're offline. Changes are saved and will sync when you're back online.</div>
+
+<!-- Sign in -->
+<section class="gate" id="gate" hidden>
+ <div class="box">
+  <h1>Smart Home Inventory</h1>
+  <div class="fuse"><i></i></div>
+  <p>Every item in your home burns down on its own. Get a warning 3 days before anything runs out, scan receipts, and share one inventory with your household.</p>
+  <button id="bGoogle"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 38.3 44 33 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continue with Google</button>
+  <div class="err" id="gErr" role="alert"></div>
+ </div>
+</section>
+
+<!-- Create or join a household -->
+<section class="gate" id="onb" hidden>
+ <div class="box">
+  <h1>Set up your home</h1>
+  <p>Start a new household inventory, or join one with the invite code someone in your home shared with you.</p>
+  <form class="card2" id="fCreate">
+   <h2>Start a new household</h2>
+   <input id="hName" placeholder="Household name, e.g. Santos Home" required maxlength="60" aria-label="Household name">
+   <button>Create household</button>
+  </form>
+  <p class="or">or</p>
+  <form class="card2" id="fJoin">
+   <h2>Join with an invite code</h2>
+   <input id="jCode" placeholder="e.g. K7Q2MX9P" required autocapitalize="characters" autocomplete="off" maxlength="12" aria-label="Invite code">
+   <button class="alt">Join household</button>
+  </form>
+  <div class="err" id="oErr" role="alert"></div>
+  <div class="who" id="oWho"></div>
+ </div>
+</section>
+
+<div id="app" hidden>
+<header class="hero band">
+ <div class="wrap">
+  <div class="head">
+   <div>
+    <h1 id="hhName">Smart Home Inventory</h1>
+    <p>Every item burns down on its own. You get a warning 3 days before anything runs out or expires.</p>
+    <div class="sync" id="sync">Connecting…</div>
+   </div>
+   <div class="acts">
+    <button class="pri" id="bAdd">Add item</button>
+    <button id="bScan">Scan receipt</button>
+    <button id="bShop">Shopping list <span id="shopN"></span></button>
+    <button id="bSet" aria-label="Household and settings">Household</button>
+   </div>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div class="tlh">
+   <h2>Next 14 days</h2>
+   <label class="tm">Preview ahead <input type="range" id="tm" min="0" max="30" value="0" aria-label="Preview days ahead"><output id="tmo">Today</output></label>
+  </div>
+  <div class="scroll"><div class="tl" id="tl"></div></div>
+  <div class="preview" id="pv"></div>
+ </div>
+</header>
+
+<main>
+ <div class="bar">
+  <input type="search" id="q" placeholder="Search items" aria-label="Search items">
+  <select id="sort" aria-label="Sort items"><option value="soon">Runs out soonest</option><option value="name">Name A–Z</option><option value="new">Recently added</option><option value="pct">Fullest first</option></select>
+ </div>
+ <div class="chips" id="chips"></div>
+ <div class="sampl" id="sampl">These starter items are samples to show how burning works. <button id="bClear">Remove sample items</button></div>
+ <div id="list"></div>
+</main>
+</div>
+
+<dialog id="dItem">
+ <form method="dialog" id="fItem">
+  <div class="dh"><h3 id="iTitle">Add item</h3><button type="button" data-close aria-label="Close">×</button></div>
+  <div class="db">
+   <div class="fg">
+    <label class="f full">Item name<input id="iName" required list="names" autocomplete="off" placeholder="e.g. Eggs" maxlength="80"></label>
+    <datalist id="names"></datalist>
+    <p class="note warn full" id="iMerge" hidden></p>
+    <label class="f full">Category<select id="iCat" required></select></label>
+    <label class="f">Quantity<div class="row2"><input id="iQty" type="number" min="0" step="any" required value="1" inputmode="decimal"><select id="iUnit" aria-label="Unit"></select></div></label>
+    <label class="f">Purchase date<input id="iBought" type="date" required></label>
+    <label class="f">Lasts about (days)<input id="iLast" type="number" min="0.5" step="any" required inputmode="decimal"><small id="iHint"></small></label>
+    <label class="f">Expiration date <small>optional</small><input id="iExp" type="date"></label>
+    <label class="f" id="iLeftW" hidden>Amount left right now<input id="iLeft" type="number" min="0" step="any" inputmode="decimal"><small>Correcting this teaches the app your real pace.</small></label>
+    <label class="f">Price paid (₱) <small>optional</small><input id="iPrice" type="number" min="0" step="any" inputmode="decimal"></label>
+    <label class="f full">Notes <small>optional</small><input id="iNote" placeholder="Brand, where it's stored…" maxlength="200"></label>
+   </div>
+   <div class="df">
+    <button type="button" class="danger l" id="iDel" hidden>Delete</button>
+    <button type="button" data-close>Cancel</button>
+    <button class="pri" id="iSave">Save item</button>
+   </div>
+  </div>
+ </form>
+</dialog>
+
+<dialog id="dRe">
+ <form method="dialog" id="fRe">
+  <div class="dh"><h3 id="rTitle">Restock</h3><button type="button" data-close aria-label="Close">×</button></div>
+  <div class="db">
+   <div class="fg">
+    <label class="f">Quantity bought<div class="row2"><input id="rQty" type="number" min="0.01" step="any" required inputmode="decimal"><output id="rUnit" style="align-self:center"></output></div></label>
+    <label class="f">New expiration <small>optional</small><input id="rExp" type="date"></label>
+   </div>
+   <p class="note" id="rInfo" style="margin-top:12px"></p>
+   <div class="df"><button type="button" data-close>Cancel</button><button class="pri">Restock</button></div>
+  </div>
+ </form>
+</dialog>
+
+<dialog id="dScan" class="wide">
+ <div class="dh"><h3>Scan a receipt</h3><button type="button" data-close aria-label="Close">×</button></div>
+ <div class="db">
+  <div id="sStep1">
+   <label class="drop" id="drop"><img id="sImg" alt="Receipt preview" hidden><span id="sMsg">Drop a receipt photo here, or use the buttons below.</span><input type="file" id="sFile" accept="image/*"></label>
+   <div class="camrow"><label>Take photo<input type="file" id="sCam" accept="image/*" capture="environment"></label><label>Choose photo<input type="file" id="sPick" accept="image/*"></label></div>
+   <p class="note" id="sEngine" style="margin-top:12px"></p>
+   <div class="df"><button type="button" data-close>Cancel</button><button class="pri" id="sRead" disabled>Read receipt</button></div>
+   <div class="stream" id="sStream"></div>
+  </div>
+  <div id="sStep2" hidden>
+   <p class="note" id="sMeta"></p>
+   <div class="scroll" style="margin-top:10px"><table class="rv stack"><thead><tr><th>Add</th><th>Item</th><th>Category</th><th>Qty</th><th>Unit</th><th>Lasts (days)</th><th>Expires</th></tr></thead><tbody id="sRows"></tbody></table></div>
+   <div class="df"><button type="button" class="l" id="sBack">Try another photo</button><button type="button" data-close>Cancel</button><button class="pri" id="sAdd">Add to inventory</button></div>
+  </div>
+ </div>
+</dialog>
+
+<dialog id="dShop">
+ <div class="dh"><h3>Shopping list</h3><button type="button" data-close aria-label="Close">×</button></div>
+ <div class="db shop">
+  <p class="note" style="margin-bottom:8px">Everything that is out, expiring, or runs out within 3 days.</p>
+  <ul id="shopL"></ul>
+  <div class="df"><button type="button" data-close>Close</button><button type="button" id="shopShare">Share</button><button class="pri" id="shopCopy">Copy list</button></div>
+ </div>
+</dialog>
+
+<dialog id="dSet">
+ <div class="dh"><h3>Household</h3><button type="button" data-close aria-label="Close">×</button></div>
+ <div class="db">
+  <label class="f">Household name<input id="sName" maxlength="60"></label>
+  <div class="sect">
+   <h4>Invite your household</h4>
+   <p>Share this code. They sign in with Google, choose "Join with an invite code", and enter it.</p>
+   <div class="code" id="sCode">--------</div>
+   <div class="acts"><button id="sCopy">Copy invite</button><button id="sShare">Share</button><button id="sNew">New code</button></div>
+  </div>
+  <div class="sect members"><h4>Members</h4><ul id="sMembers"></ul></div>
+  <div class="sect">
+   <h4>Receipt reading</h4>
+   <p>Free Gemini reading works for everyone. You can use Claude instead with your own Anthropic API key. It stays on this device only and is never saved to the household.</p>
+   <div class="seg" role="group" aria-label="Receipt reader"><button id="eGem" aria-pressed="true">Gemini (free)</button><button id="eCla" aria-pressed="false">Claude (my key)</button></div>
+   <label class="f" id="kWrap" hidden style="margin-top:10px">Anthropic API key<input id="kKey" type="password" autocomplete="off" placeholder="sk-ant-…"><small>Saved only in this browser. Usage is billed to your Anthropic account.</small></label>
+  </div>
+  <div class="df"><button type="button" class="danger l" id="sLeave">Leave household</button><button type="button" id="sOut">Sign out</button><button class="pri" id="sSave">Save</button></div>
+ </div>
+</dialog>
+
+<dialog id="dConfirm">
+ <div class="dh"><h3 id="cTitle">Are you sure?</h3></div>
+ <div class="db"><p id="cMsg" style="margin:0"></p><div class="df"><button type="button" id="cNo">Cancel</button><button type="button" class="pri" id="cYes">Confirm</button></div></div>
+</dialog>
+
+<div class="toast" id="toast" role="status"><span id="toastT"></span><button id="toastB" hidden>Undo</button></div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

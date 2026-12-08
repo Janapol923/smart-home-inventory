@@ -1,0 +1,60 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function memberPath(hid) { return /databases/$(database)/documents/households/$(hid)/members/$(request.auth.uid); }
+    function isMember(hid) { return signedIn() && exists(memberPath(hid)); }
+    function isMemberAfter(hid) { return signedIn() && existsAfter(memberPath(hid)); }
+    function house(hid) { return get(/databases/$(database)/documents/households/$(hid)).data; }
+    function houseAfter(hid) { return getAfter(/databases/$(database)/documents/households/$(hid)).data; }
+
+    // Each person's pointer to their household. Only they can read or change it.
+    match /users/{uid} {
+      allow read, write: if signedIn() && me() == uid;
+    }
+
+    // Invite codes. Anyone signed in can look up ONE code they already know (no listing).
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list, update: if false;
+      allow create: if isMemberAfter(request.resource.data.hid) && request.resource.data.by == me();
+      allow delete: if isMember(resource.data.hid);
+    }
+
+    match /households/{hid} {
+      allow read: if isMember(hid);
+      allow create: if signedIn() && request.resource.data.owner == me()
+                    && request.resource.data.name is string && request.resource.data.name.size() <= 60;
+      allow update: if isMember(hid) && request.resource.data.owner == resource.data.owner
+                    && request.resource.data.name is string && request.resource.data.name.size() <= 60;
+      allow delete: if signedIn() && resource.data.owner == me();
+
+      match /members/{uid} {
+        allow read: if isMember(hid);
+        // Join as yourself: either you are the owner creating the household,
+        // or you present a valid invite code for THIS household.
+        allow create: if signedIn() && me() == uid && (
+          houseAfter(hid).owner == uid ||
+          (request.resource.data.code is string && request.resource.data.role == 'member' &&
+           get(/databases/$(database)/documents/invites/$(request.resource.data.code)).data.hid == hid)
+        );
+        allow update: if false;
+        // Leave yourself, or the owner removes someone.
+        allow delete: if signedIn() && (me() == uid || house(hid).owner == me());
+      }
+
+      match /items/{id} {
+        allow read, delete: if isMember(hid);
+        allow create, update: if isMember(hid)
+          && request.resource.data.name is string && request.resource.data.name.size() <= 80
+          && request.resource.data.q0 is number && request.resource.data.rate is number
+          && request.resource.data.full is number && request.resource.data.t0 is number;
+      }
+
+      match /rates/{id} {
+        allow read, write: if isMember(hid);
+      }
+    }
+  }
+}
